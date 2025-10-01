@@ -116,20 +116,67 @@ function DraggableCard({ card, onDragStart, onDragEnd, onDelete, isDragging }: D
       <h3 className="font-semibold mb-2">{card.title}</h3>
 
       {card.cardType === 'answer' && (
-        <div className="space-y-2">
-          <p className="text-sm text-gray-600">{card.content.answer?.substring(0, 150)}...</p>
-          {card.content.bullets && (
-            <ul className="text-xs space-y-1">
-              {card.content.bullets.slice(0, 3).map((bullet: string, i: number) => (
-                <li key={i} className="text-gray-600">
-                  • {bullet}
-                </li>
-              ))}
-            </ul>
+        <div className="space-y-3">
+          <p className="text-sm text-gray-700">{card.content.answer}</p>
+
+          {card.content.bullets && card.content.bullets.length > 0 && (
+            <div>
+              <h4 className="text-xs font-medium text-gray-500 mb-1">關鍵要點</h4>
+              <ul className="text-xs space-y-1">
+                {card.content.bullets.map((bullet: string, i: number) => (
+                  <li key={i} className="text-gray-600 flex items-start">
+                    <span className="mr-1">•</span>
+                    <span>{bullet}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
+
           {card.content.confidence && (
             <div className="text-xs text-gray-500">
               可信度: {(card.content.confidence * 100).toFixed(0)}%
+            </div>
+          )}
+
+          {/* 資訊來源 */}
+          {card.content.sources && card.content.sources.length > 0 && (
+            <div>
+              <h4 className="text-xs font-medium text-gray-500 mb-2">資訊來源</h4>
+              <div className="flex flex-wrap gap-1">
+                {card.content.sources.slice(0, 3).map((source: any, i: number) => (
+                  <a
+                    key={i}
+                    href={source.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center px-2 py-1 bg-blue-50 text-blue-700 text-xs rounded hover:bg-blue-100 transition"
+                    title={source.title}
+                  >
+                    <span className="mr-1">🔗</span>
+                    <span className="truncate max-w-[150px]">
+                      {source.sourceType === 'official' ? '官網' :
+                       source.sourceType === 'wikipedia' ? 'Wikipedia' :
+                       source.sourceType === 'yc' ? 'YC' : '來源'}
+                    </span>
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* 研究缺口 */}
+          {card.content.gaps && card.content.gaps.length > 0 && (
+            <div className="pt-2 border-t border-gray-200">
+              <h4 className="text-xs font-medium text-orange-600 mb-1">研究缺口</h4>
+              <ul className="text-xs space-y-1">
+                {card.content.gaps.map((gap: string, i: number) => (
+                  <li key={i} className="text-orange-600 flex items-start">
+                    <span className="mr-1">⚠</span>
+                    <span>{gap}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
         </div>

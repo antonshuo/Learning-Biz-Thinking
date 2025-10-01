@@ -4,6 +4,7 @@ import { useState } from 'react'
 
 interface QuestionPanelProps {
   boardId: string
+  companyId: string | null
   onAddCard: (card: any) => void
 }
 
@@ -50,7 +51,7 @@ const QUESTION_CATEGORIES = [
   },
 ]
 
-export function QuestionPanel({ boardId, onAddCard }: QuestionPanelProps) {
+export function QuestionPanel({ boardId, companyId, onAddCard }: QuestionPanelProps) {
   const [isResearching, setIsResearching] = useState(false)
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null)
 
@@ -83,7 +84,7 @@ export function QuestionPanel({ boardId, onAddCard }: QuestionPanelProps) {
           questionText,
           category,
           boardId,
-          companyId: null, // 未來可從 URL 參數取得
+          companyId,
         }),
       })
 

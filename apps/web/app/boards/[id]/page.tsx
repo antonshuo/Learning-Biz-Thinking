@@ -13,6 +13,7 @@ export default function BoardPage({ params }: { params: { id: string } }) {
   const [cards, setCards] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [actualBoardId, setActualBoardId] = useState<string | null>(null)
+  const [companyId, setCompanyId] = useState<string | null>(null)
 
   useEffect(() => {
     loadBoard()
@@ -23,12 +24,14 @@ export default function BoardPage({ params }: { params: { id: string } }) {
     try {
       // Handle "new" board creation
       if (id === 'new') {
-        const companyId = searchParams.get('companyId')
+        const urlCompanyId = searchParams.get('companyId')
+        setCompanyId(urlCompanyId)
+
         const response = await fetch('/api/boards', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            companyId,
+            companyId: urlCompanyId,
             title: '新白板',
             description: '',
           }),
@@ -45,7 +48,7 @@ export default function BoardPage({ params }: { params: { id: string } }) {
 
         // Replace URL with new board ID (non-blocking)
         setTimeout(() => {
-          router.replace(`/boards/${newBoard.id}${companyId ? `?companyId=${companyId}` : ''}`)
+          router.replace(`/boards/${newBoard.id}${urlCompanyId ? `?companyId=${urlCompanyId}` : ''}`)
         }, 0)
 
         setLoading(false)
@@ -54,6 +57,10 @@ export default function BoardPage({ params }: { params: { id: string } }) {
 
       // Load existing board
       setActualBoardId(id)
+
+      // Get companyId from URL or board data
+      const urlCompanyId = searchParams.get('companyId')
+
       const [boardRes, cardsRes] = await Promise.all([
         fetch(`/api/boards/${id}`),
         fetch(`/api/boards/${id}/cards`),
@@ -62,6 +69,8 @@ export default function BoardPage({ params }: { params: { id: string } }) {
       const boardData = await boardRes.json()
       const cardsData = await cardsRes.json()
 
+      // Priority: URL param > board.company_id
+      setCompanyId(urlCompanyId || boardData.company_id || null)
       setBoard(boardData)
       setCards(cardsData.data || [])
     } catch (error) {
@@ -139,7 +148,11 @@ export default function BoardPage({ params }: { params: { id: string } }) {
     <div className="flex h-screen">
       {/* Left Panel - Questions */}
       <div className="w-80 bg-gray-50 border-r border-gray-200 overflow-y-auto">
-        <QuestionPanel boardId={actualBoardId} onAddCard={handleAddCard} />
+        <QuestionPanel
+          boardId={actualBoardId}
+          companyId={companyId}
+          onAddCard={handleAddCard}
+        />
       </div>
 
       {/* Main Canvas */}
