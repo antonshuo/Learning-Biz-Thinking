@@ -1,9 +1,34 @@
 // Grounded AI 總結：嚴格基於來源生成回答
-import OpenAI from 'openai'
-import Anthropic from '@anthropic-ai/sdk'
 import { GoogleGenerativeAI } from '@google/generative-ai'
 import type { ResearchSource, GroundedAnswer } from './types'
 import { generateCitations, hasEnoughSources } from './source-processor'
+
+/**
+ * 選擇 LLM Provider
+ */
+function pickLLMProvider(): 'gemini' | 'anthropic' | 'openai' | null {
+  const provider = process.env.LLM_PROVIDER?.toLowerCase()
+
+  // 如果明確指定 gemini，則強制使用
+  if (provider === 'gemini') {
+    return 'gemini'
+  }
+
+  // 否則依序檢查可用的 API key
+  if (process.env.GEMINI_API_KEY) {
+    return 'gemini'
+  }
+
+  if (process.env.ANTHROPIC_API_KEY) {
+    return 'anthropic'
+  }
+
+  if (process.env.OPENAI_API_KEY) {
+    return 'openai'
+  }
+
+  return null
+}
 
 /**
  * 基於真實來源的 AI 總結
@@ -16,34 +41,131 @@ export async function groundedSummarize(
 ): Promise<GroundedAnswer> {
   const enoughSources = hasEnoughSources(sources)
 
-  // 如果來源不足，返回缺乏資料的回答
+  // 如果來源不足，返回 citations-only 降級結果
   if (!enoughSources || sources.length === 0) {
-    return {
-      answer: '目前缺乏可信來源來回答此問題。',
-      bullets: [
-        '無法找到公司官網資料',
-        '維基百科無相關條目',
-        '缺乏其他可信來源',
-      ],
-      confidence: 0.1,
-      citations: generateCitations(sources),
-      gaps: [
-        '需要更多官方資料',
-        '建議直接訪問公司官網',
-        '可嘗試其他搜尋引擎',
-      ],
-      hasEnoughSources: false,
-    }
+    return createCitationsOnlyResponse(sources, '來源不足：無法找到足夠的可信資料')
+  }
+
+  // 選擇 LLM provider
+  const provider = pickLLMProvider()
+
+  if (!provider) {
+    console.log('[llm] No API key configured, using citations-only mode')
+    return createCitationsOnlyResponse(sources, '尚未啟用 AI 總結')
+  }
+
+  // 目前僅支援 Gemini
+  if (provider !== 'gemini') {
+    console.log(`[llm] provider=${provider} not supported yet, using citations-only mode`)
+    return createCitationsOnlyResponse(sources, 'AI 總結功能開發中')
+  }
+
+  // 呼叫 Gemini API
+  try {
+    return await callGemini(question, sources, companyName)
+  } catch (error) {
+    console.error('[llm] error provider=gemini', error)
+    return createCitationsOnlyResponse(sources, 'AI 總結暫時無法使用')
+  }
+}
+
+/**
+ * 呼叫 Gemini API
+ */
+async function callGemini(
+  question: string,
+  sources: ResearchSource[],
+  companyName: string
+): Promise<GroundedAnswer> {
+  // 讀取環境變數
+  const apiKey = process.env.GEMINI_API_KEY
+  const modelName = process.env.GEMINI_MODEL || 'gemini-2.0-flash-exp'
+
+  if (!apiKey) {
+    throw new Error('GEMINI_API_KEY not configured')
   }
 
   // 構建 prompt
+  const prompt = buildResearchPrompt(question, sources, companyName)
+
+  // 定義 fallback 模型清單
+  const fallbackModels = ['gemini-1.5-flash', 'gemini-1.5-pro']
+  const modelsToTry = [modelName, ...fallbackModels]
+
+  // 逐一嘗試模型
+  for (let i = 0; i < modelsToTry.length; i++) {
+    const currentModel = modelsToTry[i]
+
+    try {
+      console.log(`[llm] provider=gemini model=${currentModel}`)
+
+      const genAI = new GoogleGenerativeAI(apiKey)
+      const model = genAI.getGenerativeModel({
+        model: currentModel,
+      })
+
+      const result = await model.generateContent({
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: {
+          temperature: 0.2,
+          maxOutputTokens: 1000,
+        },
+      })
+
+      const response = result.response
+      const text = response.text()
+
+      if (!text) {
+        throw new Error('Empty response from Gemini')
+      }
+
+      // 解析 JSON
+      const parsed = parseGeminiResponse(text)
+
+      return {
+        answer: parsed.answer,
+        bullets: parsed.bullets || [],
+        confidence: parsed.confidence || 0.5,
+        citations: generateCitations(sources),
+        gaps: parsed.gaps || [],
+        hasEnoughSources: hasEnoughSources(sources),
+      }
+    } catch (error: any) {
+      const errorMsg = error?.message || 'Unknown error'
+      const statusCode = error?.status || error?.statusCode || 'unknown'
+
+      console.error(`[llm] error provider=gemini model=${currentModel} code=${statusCode} msg=${errorMsg}`)
+
+      // 如果是最後一個模型，則回退到 citations-only
+      if (i === modelsToTry.length - 1) {
+        console.log('[llm] All models failed, falling back to citations-only mode')
+        return createCitationsOnlyResponse(sources, 'AI 總結失敗，已回退至基本模式')
+      }
+
+      // 否則繼續嘗試下一個模型
+      console.log(`[llm] Trying fallback model: ${modelsToTry[i + 1]}`)
+    }
+  }
+
+  // 理論上不會執行到這裡
+  return createCitationsOnlyResponse(sources, 'AI 總結失敗')
+}
+
+/**
+ * 構建研究 prompt
+ */
+function buildResearchPrompt(
+  question: string,
+  sources: ResearchSource[],
+  companyName: string
+): string {
   const sourceTexts = sources
     .map((source, index) => {
       return `[來源 ${index + 1}] ${source.title}\nURL: ${source.url}\n內容：${source.content.slice(0, 1500)}\n`
     })
     .join('\n---\n\n')
 
-  const systemPrompt = `你是一位嚴謹的研究分析師。你的任務是基於提供的來源資料回答問題。
+  return `你是一位嚴謹的研究分析師。你的任務是基於提供的來源資料回答問題。
 
 **嚴格規則**：
 1. 只能根據提供的 [來源] 資料生成答案
@@ -63,164 +185,81 @@ export async function groundedSummarize(
 confidence 計算規則：
 - 2+ 個獨立來源：0.75-0.90
 - 1 個來源：0.50-0.70
-- 資料不完整：< 0.50`
+- 資料不完整：< 0.50
 
-  const userPrompt = `公司：${companyName}
+公司：${companyName}
 問題：${question}
 
 提供的來源資料：
 ${sourceTexts}
 
-請根據以上來源回答問題，輸出 JSON 格式。`
+請根據以上來源回答問題，輸出純 JSON 格式（不要包含 markdown 代碼塊標記）。`
+}
+
+/**
+ * 解析 Gemini 回應
+ */
+function parseGeminiResponse(text: string): {
+  answer: string
+  bullets: string[]
+  confidence: number
+  gaps: string[]
+} {
+  // 移除可能的 markdown 代碼塊標記
+  let cleanText = text.trim()
+  cleanText = cleanText.replace(/^```json\s*/i, '')
+  cleanText = cleanText.replace(/^```\s*/, '')
+  cleanText = cleanText.replace(/\s*```$/, '')
+  cleanText = cleanText.trim()
+
+  // 嘗試提取 JSON
+  const jsonMatch = cleanText.match(/\{[\s\S]*\}/)
+  const jsonText = jsonMatch ? jsonMatch[0] : cleanText
 
   try {
-    // 嘗試使用 Anthropic Claude
-    if (process.env.ANTHROPIC_API_KEY) {
-      return await callAnthropic(systemPrompt, userPrompt, sources)
-    }
-
-    // 否則使用 OpenAI
-    if (process.env.OPENAI_API_KEY) {
-      return await callOpenAI(systemPrompt, userPrompt, sources)
-    }
-
-    // 否則使用 Google Gemini
-    if (process.env.GOOGLE_API_KEY) {
-      return await callGemini(systemPrompt, userPrompt, sources)
-    }
-
-    // 無 API key
-    throw new Error('No AI API key configured')
-  } catch (error) {
-    console.error('Grounded summarize failed:', error)
-
-    // 降級：返回基本資訊
+    const parsed = JSON.parse(jsonText)
     return {
-      answer: `根據 ${sources.length} 個來源，我們找到了關於 ${companyName} 的部分資訊，但無法進行完整分析。`,
-      bullets: sources.slice(0, 3).map((s) => s.title),
-      confidence: 0.3,
-      citations: generateCitations(sources),
-      gaps: ['AI 分析服務暫時無法使用', '請稍後再試'],
-      hasEnoughSources: enoughSources,
+      answer: parsed.answer || '無法解析回答',
+      bullets: Array.isArray(parsed.bullets) ? parsed.bullets : [],
+      confidence: typeof parsed.confidence === 'number' ? parsed.confidence : 0.5,
+      gaps: Array.isArray(parsed.gaps) ? parsed.gaps : [],
+    }
+  } catch (error) {
+    console.error('[llm] Failed to parse JSON response:', error)
+    throw new Error('Failed to parse Gemini response as JSON')
+  }
+}
+
+/**
+ * 創建 citations-only 降級回應
+ */
+function createCitationsOnlyResponse(
+  sources: ResearchSource[],
+  reason: string
+): GroundedAnswer {
+  // 從來源中提取 3-5 條 bullets
+  const bullets: string[] = []
+
+  for (const source of sources.slice(0, 5)) {
+    // 從內容中提取第一句話作為要點
+    const firstSentence = source.content.split(/[。！？.!?]/)[0].trim()
+    if (firstSentence && firstSentence.length > 10) {
+      bullets.push(firstSentence.slice(0, 100))
     }
   }
-}
 
-async function callAnthropic(
-  systemPrompt: string,
-  userPrompt: string,
-  sources: ResearchSource[]
-): Promise<GroundedAnswer> {
-  const anthropic = new Anthropic({
-    apiKey: process.env.ANTHROPIC_API_KEY!,
-  })
-
-  const message = await anthropic.messages.create({
-    model: 'claude-3-5-sonnet-20241022',
-    max_tokens: 2000,
-    system: systemPrompt,
-    messages: [
-      {
-        role: 'user',
-        content: userPrompt,
-      },
-    ],
-  })
-
-  const content = message.content[0]
-  if (content.type !== 'text') {
-    throw new Error('Unexpected response type')
+  // 如果沒有足夠的 bullets，添加一些基本資訊
+  if (bullets.length === 0 && sources.length > 0) {
+    bullets.push(`找到 ${sources.length} 個相關資料來源`)
+    bullets.push('請參考下方引用來源以獲取更多資訊')
   }
-
-  const jsonMatch = content.text.match(/\{[\s\S]*\}/)
-  if (!jsonMatch) {
-    throw new Error('No JSON found in response')
-  }
-
-  const parsed = JSON.parse(jsonMatch[0])
 
   return {
-    answer: parsed.answer,
-    bullets: parsed.bullets || [],
-    confidence: parsed.confidence || 0.5,
+    answer: `根據 ${sources.length} 個來源，我們找到了相關資訊。${reason}，目前僅提供原始資料引用。`,
+    bullets: bullets.slice(0, 5),
+    confidence: 0.3,
     citations: generateCitations(sources),
-    gaps: parsed.gaps || [],
-    hasEnoughSources: hasEnoughSources(sources),
-  }
-}
-
-async function callOpenAI(
-  systemPrompt: string,
-  userPrompt: string,
-  sources: ResearchSource[]
-): Promise<GroundedAnswer> {
-  const openai = new OpenAI({
-    apiKey: process.env.OPENAI_API_KEY!,
-  })
-
-  const completion = await openai.chat.completions.create({
-    model: 'gpt-4-turbo-preview',
-    messages: [
-      { role: 'system', content: systemPrompt },
-      { role: 'user', content: userPrompt },
-    ],
-    response_format: { type: 'json_object' },
-    max_tokens: 2000,
-  })
-
-  const content = completion.choices[0].message.content
-  if (!content) {
-    throw new Error('Empty response from OpenAI')
-  }
-
-  const parsed = JSON.parse(content)
-
-  return {
-    answer: parsed.answer,
-    bullets: parsed.bullets || [],
-    confidence: parsed.confidence || 0.5,
-    citations: generateCitations(sources),
-    gaps: parsed.gaps || [],
-    hasEnoughSources: hasEnoughSources(sources),
-  }
-}
-
-async function callGemini(
-  systemPrompt: string,
-  userPrompt: string,
-  sources: ResearchSource[]
-): Promise<GroundedAnswer> {
-  const genAI = new GoogleGenerativeAI(process.env.GOOGLE_API_KEY!)
-  const model = genAI.getGenerativeModel({
-    model: 'gemini-pro',
-    generationConfig: {
-      temperature: 0.3,
-      maxOutputTokens: 2048,
-    },
-  })
-
-  const combinedPrompt = `${systemPrompt}\n\n${userPrompt}\n\n請確保輸出純 JSON 格式，不要包含其他文字。`
-
-  const result = await model.generateContent(combinedPrompt)
-  const response = result.response
-  const text = response.text()
-
-  if (!text) {
-    throw new Error('Empty response from Gemini')
-  }
-
-  // 嘗試提取 JSON（類似 Anthropic 的處理）
-  const jsonMatch = text.match(/\{[\s\S]*\}/)
-  const jsonText = jsonMatch ? jsonMatch[0] : text
-
-  const parsed = JSON.parse(jsonText)
-
-  return {
-    answer: parsed.answer,
-    bullets: parsed.bullets || [],
-    confidence: parsed.confidence || 0.5,
-    citations: generateCitations(sources),
-    gaps: parsed.gaps || [],
+    gaps: [reason, '建議啟用 AI 總結功能以獲得更好的分析'],
     hasEnoughSources: hasEnoughSources(sources),
   }
 }
