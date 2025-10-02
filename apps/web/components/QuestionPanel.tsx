@@ -63,7 +63,7 @@ export function QuestionPanel({ boardId, companyId, onAddCard }: QuestionPanelPr
       // 1. Add question card first
       const questionCard = {
         cardType: 'question',
-        title: `${category.toUpperCase()} 問題`,
+        title: questionText,
         content: {
           questionText,
           category,
@@ -93,7 +93,7 @@ export function QuestionPanel({ boardId, companyId, onAddCard }: QuestionPanelPr
       // 3. Add answer card
       const answerCard = {
         cardType: 'answer',
-        title: `${category.toUpperCase()} 回答`,
+        title: questionText,
         content: {
           questionId: 'mock-question-id',
           answer: result.answer,
