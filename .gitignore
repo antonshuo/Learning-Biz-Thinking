@@ -5,24 +5,45 @@
 
 # Environment variables
 .env
+.env.local
+.env*.local
 
 # Dependencies
 node_modules/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+pnpm-debug.log*
 
-# Build outputs
-dist/
+# Next.js
+.next/
+out/
 build/
+dist/
+
+# Production
+/build
+
+# Testing
+/coverage
+*.test.js.snap
+
+# Misc
 *.pyc
 __pycache__/
+*.pem
+
+# Debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
 
 # IDE
 .vscode/
 .idea/
 *.swp
 *.swo
+*.sublime*
 
 # Logs
 logs/
@@ -37,3 +58,10 @@ logs/
 *.tar.gz
 *.rar
 *.7z
+
+# Vercel
+.vercel
+
+# Typescript
+*.tsbuildinfo
+next-env.d.ts

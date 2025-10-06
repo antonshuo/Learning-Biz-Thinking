@@ -1,19 +1,14 @@
 {
   "name": "startup-research-platform",
   "version": "2.0.0",
-  "description": "AI-powered startup research platform - Next.js 14 + Supabase unified architecture",
+  "description": "AI-powered startup research platform with whiteboard interface - Next.js 14 + Supabase + ReactFlow",
   "scripts": {
     "dev": "cd apps/web && npm run dev",
     "build": "cd apps/web && npm run build",
     "start": "cd apps/web && npm start",
     "lint": "cd apps/web && npm run lint",
     "type-check": "cd apps/web && npm run type-check",
-    "setup": "cd apps/web && npm install",
-    "_legacy:dev:backend": "cd backend && npm run dev",
-    "_legacy:dev:frontend": "cd frontend && npm run dev",
-    "_legacy:docker:build": "docker-compose build",
-    "_legacy:docker:up": "docker-compose up -d",
-    "_legacy:docker:down": "docker-compose down"
+    "setup": "cd apps/web && npm install"
   },
   "repository": {
     "type": "git",
@@ -23,15 +18,15 @@
     "startup",
     "research",
     "ai",
-    "analysis",
-    "manny-framework",
+    "whiteboard",
+    "reactflow",
+    "supabase",
+    "nextjs",
+    "gemini-api",
     "business-intelligence"
   ],
   "author": "Your Team",
   "license": "MIT",
-  "devDependencies": {
-    "concurrently": "^8.2.2"
-  },
   "engines": {
     "node": ">=18.0.0",
     "npm": ">=8.0.0"
