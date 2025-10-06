@@ -48,10 +48,10 @@ export function deduplicateAndRankSources(sources: ResearchSource[]): ResearchSo
 
 /**
  * 檢查是否有足夠的來源進行分析
- * 至少需要 2 個來源
+ * 至少需要 1 個來源（暫時降低門檻）
  */
 export function hasEnoughSources(sources: ResearchSource[]): boolean {
-  return sources.length >= 2
+  return sources.length >= 1
 }
 
 /**

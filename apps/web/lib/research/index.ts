@@ -101,5 +101,11 @@ async function getCompanyFromDB(companyId: string): Promise<CompanyBasicInfo> {
  * 檢查是否啟用 mock 模式
  */
 export function shouldUseMock(): boolean {
-  return process.env.USE_MOCK_RESEARCH === 'true'
+  if (process.env.USE_MOCK_RESEARCH === 'true') return true
+
+  const hasOpenAI = !!process.env.OPENAI_API_KEY
+  const hasAnthropic = !!process.env.ANTHROPIC_API_KEY
+  const hasGemini = !!process.env.GEMINI_API_KEY || !!process.env.GOOGLE_AI_API_KEY
+
+  return !(hasOpenAI || hasAnthropic || hasGemini)
 }

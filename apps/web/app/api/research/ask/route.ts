@@ -7,6 +7,16 @@ export const runtime = 'nodejs'
 
 export async function POST(request: NextRequest) {
   try {
+    // 診斷 log - 檢查環境變數（不印出金鑰本身）
+    console.log('[research] env', {
+      provider: process.env.LLM_PROVIDER,
+      hasOA: !!process.env.OPENAI_API_KEY,
+      hasAnth: !!process.env.ANTHROPIC_API_KEY,
+      hasGem: !!process.env.GEMINI_API_KEY || !!process.env.GOOGLE_AI_API_KEY,
+      model: process.env.GEMINI_MODEL,
+      useMock: process.env.USE_MOCK_RESEARCH,
+    })
+
     const body = await request.json()
     const { questionText, category, companyId, boardId } = body
 
