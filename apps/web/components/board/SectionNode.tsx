@@ -25,7 +25,6 @@ export const SectionNode = memo(({ data, selected }: NodeProps<SectionData>) => 
         isVisible={selected}
         minWidth={200}
         minHeight={150}
-        className="border-2 border-dashed border-gray-400"
       />
 
       <div

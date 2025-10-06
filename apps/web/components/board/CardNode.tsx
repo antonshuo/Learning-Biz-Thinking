@@ -122,7 +122,7 @@ export const CardNode = memo(({ id, data, selected }: NodeProps<CardData>) => {
                 onClick={(e) => {
                   e.stopPropagation()
                   if (window.confirm('確定要刪除此卡片嗎？')) {
-                    data.onDeleteCard(id)
+                    data.onDeleteCard!(id)
                   }
                 }}
                 className="opacity-0 group-hover:opacity-100 transition-opacity p-1 hover:bg-red-100 rounded text-gray-400 hover:text-red-600"
