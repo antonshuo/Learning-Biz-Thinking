@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/server'
+import { findCompanyWebsite } from '@/lib/google-search'
 
 export const runtime = 'nodejs'
 
@@ -7,6 +8,7 @@ export const runtime = 'nodejs'
  * POST /api/companies
  * 動態建立新公司記錄
  * 如果公司已存在（相同名稱），返回現有記錄
+ * 自動使用 Google CSE 查找官網
  */
 export async function POST(request: NextRequest) {
   try {
@@ -40,10 +42,17 @@ export async function POST(request: NextRequest) {
       })
     }
 
-    // 2. 建立新公司記錄
+    // 2. 如果沒有提供 website，自動查找
+    let companyWebsite = website
+    if (!companyWebsite) {
+      console.log(`[API] Auto-searching website for: ${name}`)
+      companyWebsite = await findCompanyWebsite(name)
+    }
+
+    // 3. 建立新公司記錄
     const newCompany = {
       name: name.trim(),
-      website: website || null,
+      website: companyWebsite,
       description: description || `${name} - 使用者自行新增`,
       yc_batch: 'Non-YC',
       founded_year: null,
@@ -63,7 +72,7 @@ export async function POST(request: NextRequest) {
       throw insertError
     }
 
-    console.log(`[API] Created new company: ${name} (ID: ${created.id})`)
+    console.log(`[API] Created new company: ${name} (ID: ${created.id}, Website: ${companyWebsite})`)
 
     return NextResponse.json({
       company: created,
