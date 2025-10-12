@@ -92,6 +92,20 @@ export function QuestionPanel({ boardId, companyId, companyName, onAddCard }: Qu
 
       const result = await response.json()
 
+      // 檢查是否有錯誤
+      if (!response.ok || result.error) {
+        const errorMessage = result.details || result.error || '調研失敗'
+        console.error('Research API error:', errorMessage)
+
+        // 如果是 companyId required 錯誤，顯示特殊提示
+        if (errorMessage.includes('companyId is required')) {
+          alert('⚠️ 無法進行調研\n\n此公司尚未加入資料庫。\n請先從搜尋列表中選擇已存在的公司，\n或聯繫管理員新增此公司。')
+        } else {
+          alert(`調研失敗：${errorMessage}`)
+        }
+        return
+      }
+
       // 3. Add answer card
       const answerCard = {
         cardType: 'answer',

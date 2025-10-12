@@ -186,14 +186,14 @@ function EmptyState({ query, onCreateBoard }: { query: string; onCreateBoard: ()
       </p>
       {query && (
         <div className="mt-6">
-          <button
-            onClick={onCreateBoard}
-            className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition font-medium"
-          >
-            為 "{query}" 建立分析白板 →
-          </button>
-          <p className="text-sm text-gray-500 mt-3">
-            即使公司不在資料庫中，也可以立即開始 AI 調研分析
+          <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 mb-4 max-w-lg mx-auto">
+            <p className="text-sm text-amber-900">
+              <strong>⚠️ 注意：</strong>此公司尚未加入資料庫。<br />
+              目前無法進行 AI 調研分析。
+            </p>
+          </div>
+          <p className="text-sm text-gray-600">
+            請嘗試搜尋其他公司，或聯繫管理員新增此公司到資料庫。
           </p>
         </div>
       )}
