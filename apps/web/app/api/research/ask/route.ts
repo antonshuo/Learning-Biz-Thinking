@@ -18,7 +18,9 @@ export async function POST(request: NextRequest) {
     })
 
     const body = await request.json()
-    const { questionText, category, companyId, boardId } = body
+    const { questionText, category, companyId, companyName, boardId } = body
+
+    console.log('[research] Request params:', { questionText, category, companyId, companyName, boardId })
 
     if (!questionText) {
       return NextResponse.json({ error: 'questionText is required' }, { status: 400 })
@@ -47,13 +49,26 @@ export async function POST(request: NextRequest) {
  * Grounded Mode：基於真實來源的研究
  */
 async function handleGroundedResearch(body: any) {
-  const { questionText, category, companyId } = body
+  const { questionText, category, companyId, companyName: providedCompanyName } = body
 
-  // 從問題推斷公司名稱（如果沒有 companyId）
-  const companyName = extractCompanyName(questionText) || '未知公司'
+  // 強制要求 companyId - 禁止使用 fallback
+  if (!companyId) {
+    console.error('[API] Research rejected: companyId is required')
+    return NextResponse.json(
+      {
+        error: 'companyId is required',
+        details: 'Cannot perform research without a valid company ID from database. Please create the company first.',
+      },
+      { status: 400 }
+    )
+  }
+
+  const companyName = providedCompanyName || '未知公司'
 
   console.log(`[API] Starting grounded research for: ${companyName}`)
   console.log(`[API] Question: ${questionText}`)
+  console.log(`[API] Company ID: ${companyId}`)
+  console.log(`[API] Provided company name: ${providedCompanyName || 'none'}`)
 
   try {
     // 執行檢索管線

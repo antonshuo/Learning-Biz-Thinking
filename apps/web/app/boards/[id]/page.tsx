@@ -14,6 +14,7 @@ export default function BoardPage({ params }: { params: { id: string } }) {
   const [loading, setLoading] = useState(true)
   const [actualBoardId, setActualBoardId] = useState<string | null>(null)
   const [companyId, setCompanyId] = useState<string | null>(null)
+  const [companyName, setCompanyName] = useState<string | null>(null)
 
   useEffect(() => {
     loadBoard()
@@ -25,15 +26,21 @@ export default function BoardPage({ params }: { params: { id: string } }) {
       // Handle "new" board creation
       if (id === 'new') {
         const urlCompanyId = searchParams.get('companyId')
+        const urlCompanyName = searchParams.get('company')
+
+        // 優先使用 companyId，如果沒有則使用 company 名稱
         setCompanyId(urlCompanyId)
+        setCompanyName(urlCompanyName)
+
+        const boardTitle = urlCompanyName || urlCompanyId ? `${urlCompanyName || '公司'} 調研白板` : '新白板'
 
         const response = await fetch('/api/boards', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             companyId: urlCompanyId,
-            title: '新白板',
-            description: '',
+            title: boardTitle,
+            description: companyName ? `${companyName} 的調研分析` : '',
           }),
         })
 
@@ -47,8 +54,13 @@ export default function BoardPage({ params }: { params: { id: string } }) {
         setCards([])
 
         // Replace URL with new board ID (non-blocking)
+        const queryParams = []
+        if (urlCompanyId) queryParams.push(`companyId=${urlCompanyId}`)
+        if (companyName) queryParams.push(`company=${encodeURIComponent(companyName)}`)
+        const queryString = queryParams.length > 0 ? `?${queryParams.join('&')}` : ''
+
         setTimeout(() => {
-          router.replace(`/boards/${newBoard.id}${urlCompanyId ? `?companyId=${urlCompanyId}` : ''}`)
+          router.replace(`/boards/${newBoard.id}${queryString}`)
         }, 0)
 
         setLoading(false)
@@ -58,8 +70,9 @@ export default function BoardPage({ params }: { params: { id: string } }) {
       // Load existing board
       setActualBoardId(id)
 
-      // Get companyId from URL or board data
+      // Get companyId and companyName from URL or board data
       const urlCompanyId = searchParams.get('companyId')
+      const urlCompanyName = searchParams.get('company')
 
       const [boardRes, cardsRes] = await Promise.all([
         fetch(`/api/boards/${id}`),
@@ -71,6 +84,7 @@ export default function BoardPage({ params }: { params: { id: string } }) {
 
       // Priority: URL param > board.company_id
       setCompanyId(urlCompanyId || boardData.company_id || null)
+      setCompanyName(urlCompanyName)
       setBoard(boardData)
       setCards(cardsData.data || [])
     } catch (error) {
@@ -151,6 +165,7 @@ export default function BoardPage({ params }: { params: { id: string } }) {
         <QuestionPanel
           boardId={actualBoardId}
           companyId={companyId}
+          companyName={companyName}
           onAddCard={handleAddCard}
         />
       </div>

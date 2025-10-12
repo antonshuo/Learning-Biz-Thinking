@@ -7,7 +7,7 @@ export async function GET(request: NextRequest) {
     const searchParams = request.nextUrl.searchParams
     const q = searchParams.get('q') || searchParams.get('query') || ''
     const industry = searchParams.get('industry')
-    const limit = parseInt(searchParams.get('limit') || '20')
+    const limit = parseInt(searchParams.get('limit') || '50')
     const offset = parseInt(searchParams.get('offset') || '0')
 
     const supabase = createServiceClient()
@@ -23,9 +23,16 @@ export async function GET(request: NextRequest) {
       query = query.or(`name.ilike.%${q}%,description.ilike.%${q}%`)
     }
 
-    // 產業過濾
+    // 產業過濾 - 支援多個關鍵字（用逗號分隔）
     if (industry) {
-      query = query.eq('industry', industry)
+      const keywords = industry.split(',').map(k => k.trim()).filter(Boolean)
+      if (keywords.length > 0) {
+        // 構建 OR 查詢：industry 或 description 包含任一關鍵字
+        const orConditions = keywords
+          .map(keyword => `industry.ilike.%${keyword}%,description.ilike.%${keyword}%`)
+          .join(',')
+        query = query.or(orConditions)
+      }
     }
 
     // 分頁

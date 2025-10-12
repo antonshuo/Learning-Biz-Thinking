@@ -20,11 +20,12 @@ export async function conductResearch(
 ): Promise<GroundedAnswer> {
   console.log(`[Research] Starting research for ${companyName}`)
 
-  // 1. 從資料庫取公司資料
-  const companyInfo = companyId
-    ? await getCompanyFromDB(companyId)
-    : { id: '', name: companyName }
+  // 1. 從資料庫取公司資料（強制要求 companyId）
+  if (!companyId) {
+    throw new Error('companyId is required for research. Cannot proceed without database record.')
+  }
 
+  const companyInfo = await getCompanyFromDB(companyId)
   console.log(`[Research] Company info:`, companyInfo)
 
   // 2. 並行抓取多個來源
@@ -56,10 +57,10 @@ export async function conductResearch(
 
   console.log(`[Research] Collected ${allSources.length} raw sources`)
 
-  // 3. 去重和排序
-  const rankedSources = deduplicateAndRankSources(allSources)
+  // 3. 去重和排序（含 domain 驗證）
+  const rankedSources = deduplicateAndRankSources(allSources, companyInfo)
 
-  console.log(`[Research] After dedup: ${rankedSources.length} unique sources`)
+  console.log(`[Research] After dedup & domain guard: ${rankedSources.length} unique sources`)
 
   // 4. Grounded AI 總結
   const answer = await groundedSummarize(question, rankedSources, companyInfo.name)

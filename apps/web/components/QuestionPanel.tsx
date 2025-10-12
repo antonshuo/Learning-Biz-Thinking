@@ -5,6 +5,7 @@ import { useState } from 'react'
 interface QuestionPanelProps {
   boardId: string
   companyId: string | null
+  companyName?: string | null
   onAddCard: (card: any) => void
 }
 
@@ -51,7 +52,7 @@ const QUESTION_CATEGORIES = [
   },
 ]
 
-export function QuestionPanel({ boardId, companyId, onAddCard }: QuestionPanelProps) {
+export function QuestionPanel({ boardId, companyId, companyName, onAddCard }: QuestionPanelProps) {
   const [isResearching, setIsResearching] = useState(false)
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null)
 
@@ -85,6 +86,7 @@ export function QuestionPanel({ boardId, companyId, onAddCard }: QuestionPanelPr
           category,
           boardId,
           companyId,
+          companyName,
         }),
       })
 
@@ -121,6 +123,11 @@ export function QuestionPanel({ boardId, companyId, onAddCard }: QuestionPanelPr
     <div className="p-4 space-y-6">
       <div>
         <h2 className="text-lg font-semibold mb-2">5W1H 分析框架</h2>
+        {companyName && (
+          <div className="mb-2 px-3 py-2 bg-blue-50 border border-blue-200 rounded-lg">
+            <p className="text-sm font-medium text-blue-900">📊 {companyName}</p>
+          </div>
+        )}
         <p className="text-sm text-gray-600">
           選擇問題開始 AI 調研
         </p>

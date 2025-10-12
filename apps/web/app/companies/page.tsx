@@ -1,10 +1,13 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { useSearchParams, useRouter } from 'next/navigation'
 import useSWR from 'swr'
 import type { Company } from '@/types'
 import { CompanyList } from '@/components/CompanyList'
 import { SearchBar } from '@/components/SearchBar'
+import { INDUSTRY_CATEGORIES, getIndustryKeywords } from '@/lib/industries'
+import Link from 'next/link'
 
 const fetcher = (url: string) => fetch(url).then(res => {
   if (!res.ok) throw new Error('Failed to fetch')
@@ -12,11 +15,40 @@ const fetcher = (url: string) => fetch(url).then(res => {
 })
 
 export default function CompaniesPage() {
+  const searchParams = useSearchParams()
+  const router = useRouter()
+  const industryParam = searchParams.get('industry')
+
   const [searchQuery, setSearchQuery] = useState('')
+  const [selectedIndustry, setSelectedIndustry] = useState<string | null>(industryParam)
+
+  // 當 URL 參數變化時更新選中的產業
+  useEffect(() => {
+    setSelectedIndustry(industryParam)
+  }, [industryParam])
+
+  // 構建 API URL
+  const buildApiUrl = () => {
+    const params = new URLSearchParams()
+
+    if (searchQuery) {
+      params.set('q', searchQuery)
+    }
+
+    if (selectedIndustry) {
+      // 將產業 ID 轉換為關鍵字進行搜尋
+      const keywords = getIndustryKeywords(selectedIndustry)
+      if (keywords.length > 0) {
+        params.set('industry', keywords.join(','))
+      }
+    }
+
+    return `/api/companies/search?${params.toString()}`
+  }
 
   // 使用 SWR 自動處理 loading/error/success 狀態
   const { data, error, isLoading } = useSWR(
-    `/api/companies/search${searchQuery ? `?q=${encodeURIComponent(searchQuery)}` : ''}`,
+    buildApiUrl(),
     fetcher,
     {
       revalidateOnFocus: false,
@@ -28,28 +60,100 @@ export default function CompaniesPage() {
     setSearchQuery(query)
   }
 
+  const handleIndustryChange = (industryId: string | null) => {
+    setSelectedIndustry(industryId)
+    if (industryId) {
+      router.push(`/companies?industry=${industryId}`)
+    } else {
+      router.push('/companies')
+    }
+  }
+
   // 判斷當前 UI 狀態
   const isEmpty = data && data.data.length === 0
   const hasError = Boolean(error)
   const isSuccess = data && data.data.length > 0
 
+  const currentCategory = selectedIndustry
+    ? INDUSTRY_CATEGORIES.find(c => c.id === selectedIndustry)
+    : null
+
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-7xl mx-auto px-4 py-8">
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold mb-2">搜尋新創公司</h1>
+        {/* Header */}
+        <div className="mb-6">
+          <div className="flex items-center gap-2 mb-4">
+            <Link href="/" className="text-blue-600 hover:text-blue-700">
+              ← 返回首頁
+            </Link>
+          </div>
+          <h1 className="text-3xl font-bold mb-2">
+            {currentCategory ? (
+              <>
+                {currentCategory.icon} {currentCategory.name}
+              </>
+            ) : (
+              '搜尋新創公司'
+            )}
+          </h1>
           <p className="text-gray-600">
-            探索 YC 和其他加速器的優秀新創公司
+            {currentCategory
+              ? currentCategory.description
+              : '探索 YC 和其他加速器的優秀新創公司'}
           </p>
         </div>
 
+        {/* Search Bar */}
         <SearchBar onSearch={handleSearch} />
 
+        {/* Industry Filter Pills */}
+        <div className="mt-6 mb-4">
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={() => handleIndustryChange(null)}
+              className={`px-4 py-2 rounded-full text-sm font-medium transition ${
+                !selectedIndustry
+                  ? 'bg-blue-600 text-white'
+                  : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-300'
+              }`}
+            >
+              全部產業
+            </button>
+            {INDUSTRY_CATEGORIES.map((category) => (
+              <button
+                key={category.id}
+                onClick={() => handleIndustryChange(category.id)}
+                className={`px-4 py-2 rounded-full text-sm font-medium transition ${
+                  selectedIndustry === category.id
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-300'
+                }`}
+              >
+                {category.icon} {category.name}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Results */}
         <div className="mt-8">
           {isLoading && <LoadingState />}
           {hasError && <ErrorState message={error.message} />}
-          {isEmpty && <EmptyState query={searchQuery} />}
-          {isSuccess && <CompanyList companies={data.data} />}
+          {isEmpty && <EmptyState query={searchQuery} onCreateBoard={() => {
+            if (searchQuery) {
+              router.push(`/boards/new?company=${encodeURIComponent(searchQuery)}`)
+            }
+          }} />}
+          {isSuccess && (
+            <div>
+              <div className="mb-4 text-sm text-gray-600">
+                找到 {data.data.length} 家公司
+                {data.pagination?.total && ` (共 ${data.pagination.total} 家)`}
+              </div>
+              <CompanyList companies={data.data} />
+            </div>
+          )}
         </div>
       </div>
     </div>
@@ -70,16 +174,29 @@ function LoadingState() {
   )
 }
 
-function EmptyState({ query }: { query: string }) {
+function EmptyState({ query, onCreateBoard }: { query: string; onCreateBoard: () => void }) {
   return (
     <div className="bg-white rounded-lg p-12 text-center">
       <div className="text-6xl mb-4">🔍</div>
       <h3 className="text-xl font-semibold mb-2">找不到相關公司</h3>
-      <p className="text-gray-600">
+      <p className="text-gray-600 mb-6">
         {query
           ? `沒有符合 "${query}" 的搜尋結果`
           : '目前沒有可顯示的公司'}
       </p>
+      {query && (
+        <div className="mt-6">
+          <button
+            onClick={onCreateBoard}
+            className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition font-medium"
+          >
+            為 "{query}" 建立分析白板 →
+          </button>
+          <p className="text-sm text-gray-500 mt-3">
+            即使公司不在資料庫中，也可以立即開始 AI 調研分析
+          </p>
+        </div>
+      )}
     </div>
   )
 }
