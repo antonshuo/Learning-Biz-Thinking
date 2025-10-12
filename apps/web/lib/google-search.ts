@@ -19,8 +19,9 @@ interface GoogleSearchResponse {
  * @returns 官網 URL，找不到則返回 null
  */
 export async function findCompanyWebsite(companyName: string): Promise<string | null> {
-  const apiKey = process.env.GOOGLE_CSE_API_KEY || process.env.GOOGLE_AI_API_KEY
-  const searchEngineId = process.env.GOOGLE_CSE_ID
+  // 支援多種環境變數命名方式
+  const apiKey = process.env.GOOGLE_SEARCH_API_KEY || process.env.GOOGLE_CSE_API_KEY || process.env.GOOGLE_AI_API_KEY
+  const searchEngineId = process.env.GOOGLE_SEARCH_ENGINE_ID || process.env.GOOGLE_CSE_ID
 
   // 如果沒有配置 CSE，返回基於啟發式的猜測
   if (!apiKey || !searchEngineId) {
@@ -35,11 +36,23 @@ export async function findCompanyWebsite(companyName: string): Promise<string | 
     console.log(`[CSE] Searching for: ${companyName}`)
 
     const response = await fetch(url)
+
+    // 檢查 API 錯誤
     if (!response.ok) {
-      throw new Error(`CSE API error: ${response.status}`)
+      const errorData = await response.json().catch(() => ({}))
+      console.warn(`[CSE] API error ${response.status}:`, errorData)
+      console.log('[CSE] Falling back to heuristic guess')
+      return guessCompanyWebsite(companyName)
     }
 
     const data: GoogleSearchResponse = await response.json()
+
+    // 檢查是否有錯誤訊息（即使 status code 是 200）
+    if ('error' in data) {
+      console.warn('[CSE] API returned error:', (data as any).error)
+      console.log('[CSE] Falling back to heuristic guess')
+      return guessCompanyWebsite(companyName)
+    }
 
     if (!data.items || data.items.length === 0) {
       console.log(`[CSE] No results found for: ${companyName}`)
@@ -57,6 +70,7 @@ export async function findCompanyWebsite(companyName: string): Promise<string | 
     return guessCompanyWebsite(companyName)
   } catch (error) {
     console.error('[CSE] Error searching for company website:', error)
+    console.log('[CSE] Falling back to heuristic guess')
     return guessCompanyWebsite(companyName)
   }
 }
