@@ -8,6 +8,7 @@ import { CompanyList } from '@/components/CompanyList'
 import { SearchBar } from '@/components/SearchBar'
 import { INDUSTRY_CATEGORIES, getIndustryKeywords } from '@/lib/industries'
 import Link from 'next/link'
+import React from 'react'
 
 const fetcher = (url: string) => fetch(url).then(res => {
   if (!res.ok) throw new Error('Failed to fetch')
@@ -175,6 +176,17 @@ function LoadingState() {
 }
 
 function EmptyState({ query, onCreateBoard }: { query: string; onCreateBoard: () => void }) {
+  const [isCreating, setIsCreating] = React.useState(false)
+
+  const handleCreateBoard = async () => {
+    setIsCreating(true)
+    try {
+      await onCreateBoard()
+    } finally {
+      setIsCreating(false)
+    }
+  }
+
   return (
     <div className="bg-white rounded-lg p-12 text-center">
       <div className="text-6xl mb-4">🔍</div>
@@ -186,14 +198,21 @@ function EmptyState({ query, onCreateBoard }: { query: string; onCreateBoard: ()
       </p>
       {query && (
         <div className="mt-6">
-          <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 mb-4 max-w-lg mx-auto">
-            <p className="text-sm text-amber-900">
-              <strong>⚠️ 注意：</strong>此公司尚未加入資料庫。<br />
-              目前無法進行 AI 調研分析。
+          <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-4 max-w-lg mx-auto">
+            <p className="text-sm text-blue-900">
+              <strong>💡 提示：</strong>此公司尚未在資料庫中。<br />
+              系統將自動建立公司記錄，讓你立即開始 AI 調研！
             </p>
           </div>
-          <p className="text-sm text-gray-600">
-            請嘗試搜尋其他公司，或聯繫管理員新增此公司到資料庫。
+          <button
+            onClick={handleCreateBoard}
+            disabled={isCreating}
+            className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {isCreating ? '建立中...' : `為 "${query}" 建立分析白板 →`}
+          </button>
+          <p className="text-sm text-gray-500 mt-3">
+            系統會自動建立公司記錄並開始調研
           </p>
         </div>
       )}

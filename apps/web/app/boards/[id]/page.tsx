@@ -25,10 +25,36 @@ export default function BoardPage({ params }: { params: { id: string } }) {
     try {
       // Handle "new" board creation
       if (id === 'new') {
-        const urlCompanyId = searchParams.get('companyId')
+        let urlCompanyId = searchParams.get('companyId')
         const urlCompanyName = searchParams.get('company')
 
-        // 優先使用 companyId，如果沒有則使用 company 名稱
+        // 如果沒有 companyId 但有 company 名稱，自動建立公司記錄
+        if (!urlCompanyId && urlCompanyName) {
+          console.log(`[Board] Auto-creating company: ${urlCompanyName}`)
+
+          try {
+            const createCompanyRes = await fetch('/api/companies', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                name: urlCompanyName,
+                description: `${urlCompanyName} - 自動建立`,
+              }),
+            })
+
+            if (createCompanyRes.ok) {
+              const { company } = await createCompanyRes.json()
+              urlCompanyId = company.id
+              console.log(`[Board] Company created/found: ${company.name} (ID: ${urlCompanyId})`)
+            } else {
+              console.error('[Board] Failed to create company')
+            }
+          } catch (error) {
+            console.error('[Board] Error creating company:', error)
+          }
+        }
+
+        // 設置狀態
         setCompanyId(urlCompanyId)
         setCompanyName(urlCompanyName)
 
@@ -40,7 +66,7 @@ export default function BoardPage({ params }: { params: { id: string } }) {
           body: JSON.stringify({
             companyId: urlCompanyId,
             title: boardTitle,
-            description: companyName ? `${companyName} 的調研分析` : '',
+            description: urlCompanyName ? `${urlCompanyName} 的調研分析` : '',
           }),
         })
 
@@ -56,7 +82,7 @@ export default function BoardPage({ params }: { params: { id: string } }) {
         // Replace URL with new board ID (non-blocking)
         const queryParams = []
         if (urlCompanyId) queryParams.push(`companyId=${urlCompanyId}`)
-        if (companyName) queryParams.push(`company=${encodeURIComponent(companyName)}`)
+        if (urlCompanyName) queryParams.push(`company=${encodeURIComponent(urlCompanyName)}`)
         const queryString = queryParams.length > 0 ? `?${queryParams.join('&')}` : ''
 
         setTimeout(() => {

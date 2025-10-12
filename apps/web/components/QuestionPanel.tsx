@@ -96,13 +96,7 @@ export function QuestionPanel({ boardId, companyId, companyName, onAddCard }: Qu
       if (!response.ok || result.error) {
         const errorMessage = result.details || result.error || '調研失敗'
         console.error('Research API error:', errorMessage)
-
-        // 如果是 companyId required 錯誤，顯示特殊提示
-        if (errorMessage.includes('companyId is required')) {
-          alert('⚠️ 無法進行調研\n\n此公司尚未加入資料庫。\n請先從搜尋列表中選擇已存在的公司，\n或聯繫管理員新增此公司。')
-        } else {
-          alert(`調研失敗：${errorMessage}`)
-        }
+        alert(`調研失敗：${errorMessage}\n\n請稍後再試或聯繫技術支援。`)
         return
       }
 
